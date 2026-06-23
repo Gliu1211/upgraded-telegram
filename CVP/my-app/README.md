@@ -1,37 +1,33 @@
-# Web Development Project 2 - Spanish Travel Phrases
+# Web Development Project 3 - Spanish Travel Phrases
 
 Submitted by: **George**
 
-This web app: **helps users study Spanish travel phrases with clickable flashcards that flip between English prompts and Spanish answers.**
+This web app: **helps users study Spanish travel phrases with clickable flashcards, answer checking, and ordered previous/next navigation.**
 
-Time spent: **3** hours spent in total
+Time spent: **5** hours spent in total
 
 ## Required Features
 
 The following **required** functionality is completed:
 
-- [x] **The app displays the title of the card set, a short description, and the total number of cards**
-  - [x] Title of card set is displayed
-  - [x] A short description of the card set is displayed
-  - [x] A list of card pairs is created
-  - [x] The total number of cards in the set is displayed
-  - [x] Card set is represented as a list of card pairs
-- [x] **A single card at a time is displayed**
-  - [x] Only one half of the information pair is displayed at a time
-- [x] **Clicking on the card flips the card over, showing the corresponding component of the information pair**
-  - [x] Clicking on a card flips it over, showing the back with corresponding information
-  - [x] Clicking on a flipped card again flips it back, showing the front
-- [x] **Clicking on the next button displays a random new card**
+- [x] **The user can submit a guess into an input box before seeing the flipside of a card**
+  - [x] Application features a clearly labeled input box with a submit button where users can type in a guess
+  - [x] Clicking on the submit button with an incorrect answer shows visual feedback that it is wrong
+  - [x] Clicking on the submit button with a correct answer shows visual feedback that it is correct
+- [x] **The user can navigate through an ordered list of cards**
+  - [x] A forward/next button displayed on the card navigates to the next card in a set sequence when clicked
+  - [x] A previous/back button displayed on the card returns to the previous card in the set sequence when clicked
+  - [x] Both the next and back buttons show when the user is at the beginning or end of the list and do not allow wrap-around navigation
 
 The following **optional** features are implemented:
 
-- [ ] Cards contain images in addition to or in place of text
-- [x] Cards have different visual styles such as color based on their category
+- [x] Answer checking supports fuzzy matching for close misspellings.
+- [x] The card resets to the front side when users move to a different card.
 
 The following **additional** features are implemented:
 
 - [x] Spanish answers include pronunciation hints after the card is flipped.
-- [x] The next button resets each new random card to the front side.
+- [x] The app shows the current card number and total card count.
 - [x] Cards include category labels to show what kind of phrase is being studied.
 
 ## Video Walkthrough
@@ -44,7 +40,7 @@ GIF created with ...
 
 ## Notes
 
-The main challenge was making the next-card button choose a random card without immediately repeating the current one, while also resetting the card back to the English prompt.
+The main challenge was adding fuzzy answer matching while keeping the app behavior predictable. The answer checker now ignores case and punctuation, and it accepts close spellings using edit distance.
 
 ## License
 
