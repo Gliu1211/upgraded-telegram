@@ -1,46 +1,53 @@
-# Web Development Project 3 - Spanish Travel Phrases
+# Web Development Project 4 - Museum Stumble
 
 Submitted by: **George**
 
-This web app: **helps users study Spanish travel phrases with clickable flashcards, answer checking, and ordered previous/next navigation.**
+This web app: **lets users discover random artwork from The Metropolitan Museum of Art Collection API and filter future discoveries with a clickable ban list.**
 
-Time spent: **5** hours spent in total
+Time spent: **6** hours spent in total
 
 ## Required Features
 
 The following **required** functionality is completed:
 
-- [x] **The user can submit a guess into an input box before seeing the flipside of a card**
-  - [x] Application features a clearly labeled input box with a submit button where users can type in a guess
-  - [x] Clicking on the submit button with an incorrect answer shows visual feedback that it is wrong
-  - [x] Clicking on the submit button with a correct answer shows visual feedback that it is correct
-- [x] **The user can navigate through an ordered list of cards**
-  - [x] A forward/next button displayed on the card navigates to the next card in a set sequence when clicked
-  - [x] A previous/back button displayed on the card returns to the previous card in the set sequence when clicked
-  - [x] Both the next and back buttons show when the user is at the beginning or end of the list and do not allow wrap-around navigation
+- [x] **Application features a button that creates a new API fetch request on click and displays at least three attributes and an image obtained from the returned JSON data**
+  - The app displays artist, culture, department, and medium for each artwork.
+- [x] **Only one item/data from API call response is viewable at a time and at least one image is displayed per API call**
+  - A single artwork is shown at a time.
+  - Displayed attributes are taken directly from the displayed artwork object.
+  - Results without images are skipped.
+- [x] **API call response results should appear random to the user**
+  - The Discover button chooses a random object ID from a large image-bearing search result.
+- [x] **Clicking on a displayed value for one attribute adds it to a displayed ban list**
+  - All displayed attribute values are clickable.
+  - Clicking a result attribute immediately adds it to the ban list.
+  - Clicking an attribute in the ban list immediately removes it.
+- [x] **Attributes on the ban list prevent further images/API results with that attribute from being displayed**
+  - The app retries random results and skips any artwork with a banned attribute value.
+  - [x] _To ensure an accurate grade, the recording should show that clicking an attribute in the ban list immediately removes it._
 
 The following **optional** features are implemented:
 
-- [x] Answer checking supports fuzzy matching for close misspellings.
-- [x] The card resets to the front side when users move to a different card.
+- [x] Multiple types of attributes are clickable and can be added to the ban list.
+- [ ] Users can see a stored history of their previously displayed results from this session.
 
 The following **additional** features are implemented:
 
-- [x] Spanish answers include pronunciation hints after the card is flipped.
-- [x] The app shows the current card number and total card count.
-- [x] Cards include category labels to show what kind of phrase is being studied.
+- [x] The app links to the museum record for the displayed artwork.
+- [x] The app displays loading and error states for API requests.
+- [x] The app retries several random results when banned attributes are encountered.
 
 ## Video Walkthrough
 
-Here's a walkthrough of implemented required features:
+Here's a walkthrough of implemented user stories:
 
 <img src='http://i.imgur.com/link/to/your/gif/file.gif' title='Video Walkthrough' width='' alt='Video Walkthrough' />
 
-GIF created with ...
+GIF created with ScreenToGif.
 
 ## Notes
 
-The main challenge was adding fuzzy answer matching while keeping the app behavior predictable. The answer checker now ignores case and punctuation, and it accepts close spellings using edit distance.
+The main challenge was working with a broad museum API where search results and object details are separate requests. The app first fetches a list of image-bearing object IDs, then fetches a random object's details and retries when a result has no usable image or contains a banned attribute.
 
 ## License
 

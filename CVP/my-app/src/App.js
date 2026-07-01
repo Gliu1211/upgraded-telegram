@@ -1,209 +1,193 @@
 import { useState } from 'react';
 import './App.css';
-import Flashcard from './Flashcard';
-import GuessForm from './GuessForm';
 
-const cards = [
+const SEARCH_URL = 'https://collectionapi.metmuseum.org/public/collection/v1/search';
+const OBJECT_URL = 'https://collectionapi.metmuseum.org/public/collection/v1/objects';
+const MAX_ATTEMPTS = 12;
+
+const getDisplayValue = (value, fallback = 'Unknown') => {
+  return value && String(value).trim() ? String(value).trim() : fallback;
+};
+
+const createBanKey = (label, value) => `${label}:${value.toLowerCase()}`;
+
+const getAttributes = (artwork) => [
   {
-    question: 'Hello',
-    answer: 'Hola',
-    pronunciation: 'OH-lah',
-    category: 'Greetings',
+    label: 'Artist',
+    value: getDisplayValue(artwork.artistDisplayName, 'Unknown artist'),
   },
   {
-    question: 'Good morning',
-    answer: 'Buenos dias',
-    pronunciation: 'BWAY-nohs DEE-ahs',
-    category: 'Greetings',
+    label: 'Culture',
+    value: getDisplayValue(artwork.culture, 'Culture not listed'),
   },
   {
-    question: 'Thank you',
-    answer: 'Gracias',
-    pronunciation: 'GRAH-see-ahs',
-    category: 'Polite phrases',
+    label: 'Department',
+    value: getDisplayValue(artwork.department),
   },
   {
-    question: 'Please',
-    answer: 'Por favor',
-    pronunciation: 'por fah-VOR',
-    category: 'Polite phrases',
-  },
-  {
-    question: 'Water',
-    answer: 'Agua',
-    pronunciation: 'AH-gwah',
-    category: 'Everyday nouns',
-  },
-  {
-    question: 'Where is the bathroom?',
-    answer: 'Donde esta el bano?',
-    pronunciation: 'DON-day es-TAH el BAH-nyoh',
-    category: 'Travel',
-  },
-  {
-    question: 'I would like coffee',
-    answer: 'Quisiera cafe',
-    pronunciation: 'kee-see-EH-rah kah-FEH',
-    category: 'Food and drink',
-  },
-  {
-    question: 'How much does it cost?',
-    answer: 'Cuanto cuesta?',
-    pronunciation: 'KWAN-toh KWES-tah',
-    category: 'Travel',
-  },
-  {
-    question: 'See you later',
-    answer: 'Hasta luego',
-    pronunciation: 'AHS-tah LWAY-goh',
-    category: 'Greetings',
-  },
-  {
-    question: 'I do not understand',
-    answer: 'No entiendo',
-    pronunciation: 'noh en-tee-EN-doh',
-    category: 'Helpful phrases',
+    label: 'Medium',
+    value: getDisplayValue(artwork.medium),
   },
 ];
 
-const normalizeAnswer = (answer) => {
-  return answer
-    .toLowerCase()
-    .replace(/[^\w\s]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-};
+const isBannedArtwork = (artwork, banList) => {
+  const bannedKeys = new Set(banList.map((item) => item.key));
 
-const getEditDistance = (firstWord, secondWord) => {
-  const distances = Array.from({ length: firstWord.length + 1 }, () =>
-    Array(secondWord.length + 1).fill(0)
-  );
-
-  for (let i = 0; i <= firstWord.length; i += 1) {
-    distances[i][0] = i;
-  }
-
-  for (let j = 0; j <= secondWord.length; j += 1) {
-    distances[0][j] = j;
-  }
-
-  for (let i = 1; i <= firstWord.length; i += 1) {
-    for (let j = 1; j <= secondWord.length; j += 1) {
-      const cost = firstWord[i - 1] === secondWord[j - 1] ? 0 : 1;
-
-      distances[i][j] = Math.min(
-        distances[i - 1][j] + 1,
-        distances[i][j - 1] + 1,
-        distances[i - 1][j - 1] + cost
-      );
-    }
-  }
-
-  return distances[firstWord.length][secondWord.length];
-};
-
-const isCorrectGuess = (guess, answer) => {
-  const normalizedGuess = normalizeAnswer(guess);
-  const normalizedAnswer = normalizeAnswer(answer);
-
-  if (!normalizedGuess) {
-    return false;
-  }
-
-  return (
-    normalizedGuess === normalizedAnswer ||
-    getEditDistance(normalizedGuess, normalizedAnswer) <= 2
+  return getAttributes(artwork).some((attribute) =>
+    bannedKeys.has(createBanKey(attribute.label, attribute.value))
   );
 };
+
+const normalizeArtwork = (artwork) => ({
+  id: artwork.objectID,
+  title: getDisplayValue(artwork.title, 'Untitled'),
+  image: artwork.primaryImageSmall || artwork.primaryImage,
+  date: getDisplayValue(artwork.objectDate || artwork.period, 'Date unknown'),
+  place: getDisplayValue(artwork.country || artwork.region, 'Origin not listed'),
+  objectUrl: artwork.objectURL,
+  attributes: getAttributes(artwork),
+});
 
 function App() {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isFlipped, setIsFlipped] = useState(false);
-  const [guess, setGuess] = useState('');
-  const [feedback, setFeedback] = useState(null);
-  const currentCard = cards[currentIndex];
-  const isFirstCard = currentIndex === 0;
-  const isLastCard = currentIndex === cards.length - 1;
+  const [artwork, setArtwork] = useState(null);
+  const [banList, setBanList] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const resetPracticeState = () => {
-    setIsFlipped(false);
-    setGuess('');
-    setFeedback(null);
-  };
+  const toggleBan = (attribute) => {
+    const key = createBanKey(attribute.label, attribute.value);
+    const existingItem = banList.find((item) => item.key === key);
 
-  const flipCard = () => {
-    setIsFlipped(!isFlipped);
-  };
-
-  const submitGuess = (event) => {
-    event.preventDefault();
-    setFeedback(isCorrectGuess(guess, currentCard.answer) ? 'correct' : 'wrong');
-  };
-
-  const showPreviousCard = () => {
-    if (isFirstCard) {
+    if (existingItem) {
+      setBanList(banList.filter((item) => item.key !== key));
       return;
     }
 
-    setCurrentIndex(currentIndex - 1);
-    resetPracticeState();
+    setBanList([...banList, { ...attribute, key }]);
   };
 
-  const showNextCard = () => {
-    if (isLastCard) {
-      return;
-    }
+  const discoverArtwork = async () => {
+    setIsLoading(true);
+    setError('');
 
-    setCurrentIndex(currentIndex + 1);
-    resetPracticeState();
+    try {
+      const searchParams = new URLSearchParams({
+        hasImages: 'true',
+        q: 'art',
+      });
+      const searchResponse = await fetch(`${SEARCH_URL}?${searchParams.toString()}`);
+
+      if (!searchResponse.ok) {
+        throw new Error('The museum search request failed.');
+      }
+
+      const searchData = await searchResponse.json();
+      const objectIds = searchData.objectIDs || [];
+
+      if (objectIds.length === 0) {
+        throw new Error('No image results were returned.');
+      }
+
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+        const randomIndex = Math.floor(Math.random() * objectIds.length);
+        const objectResponse = await fetch(`${OBJECT_URL}/${objectIds[randomIndex]}`);
+
+        if (!objectResponse.ok) {
+          continue;
+        }
+
+        const objectData = await objectResponse.json();
+
+        if (!objectData.primaryImageSmall || isBannedArtwork(objectData, banList)) {
+          continue;
+        }
+
+        setArtwork(normalizeArtwork(objectData));
+        return;
+      }
+
+      throw new Error('No unbanned artwork appeared. Remove a ban and try again.');
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
     <main className="App">
-      <section className="deck-intro">
-        <p className="eyebrow">Language learner flashcards</p>
-        <h1>Spanish Travel Phrases</h1>
+      <section className="intro">
+        <p className="eyebrow">Museum stumble</p>
+        <h1>Discover a Work of Art</h1>
         <p className="description">
-          Practice useful Spanish words and phrases for greetings, travel, food,
-          and everyday conversations. Flip each card to reveal the translation
-          and pronunciation clue.
+          Click through random pieces from The Met collection. Select any detail
+          you want to avoid seeing again, then keep exploring.
         </p>
-        <div className="deck-stats">
-          <span>{cards.length} cards</span>
-          <span>
-            Card {currentIndex + 1} of {cards.length}
-          </span>
-          <span>{currentCard.category}</span>
-        </div>
+        <button className="discover-button" type="button" onClick={discoverArtwork} disabled={isLoading}>
+          {isLoading ? 'Discovering...' : 'Discover'}
+        </button>
       </section>
 
-      <section className="study-area" aria-label="Flashcard study area">
-        <Flashcard card={currentCard} isFlipped={isFlipped} onFlip={flipCard} />
-        <GuessForm
-          guess={guess}
-          feedback={feedback}
-          onGuessChange={setGuess}
-          onSubmit={submitGuess}
-        />
-        <div className="card-controls" aria-label="Card navigation">
-          <button
-            className="nav-button"
-            type="button"
-            onClick={showPreviousCard}
-            disabled={isFirstCard}
-          >
-            Previous
-          </button>
-          <button
-            className="nav-button"
-            type="button"
-            onClick={showNextCard}
-            disabled={isLastCard}
-          >
-            Next
-          </button>
-        </div>
+      <section className="discovery-layout" aria-label="Artwork discovery results">
+        <article className="artwork-panel">
+          {artwork ? (
+            <>
+              <img className="artwork-image" src={artwork.image} alt={artwork.title} />
+              <div className="artwork-details">
+                <p className="eyebrow">Current find</p>
+                <h2>{artwork.title}</h2>
+                <p>
+                  {artwork.date} | {artwork.place}
+                </p>
+                <div className="attribute-grid" aria-label="Clickable artwork attributes">
+                  {artwork.attributes.map((attribute) => (
+                    <button
+                      className="attribute-button"
+                      key={`${attribute.label}-${attribute.value}`}
+                      type="button"
+                      onClick={() => toggleBan(attribute)}
+                    >
+                      <span>{attribute.label}</span>
+                      {attribute.value}
+                    </button>
+                  ))}
+                </div>
+                {artwork.objectUrl && (
+                  <a href={artwork.objectUrl} target="_blank" rel="noreferrer">
+                    View museum record
+                  </a>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="empty-state">
+              <p className="eyebrow">Ready when you are</p>
+              <h2>Start with a random artwork.</h2>
+            </div>
+          )}
+        </article>
+
+        <aside className="ban-panel" aria-label="Ban list">
+          <div>
+            <p className="eyebrow">Ban list</p>
+            <h2>Filtered Details</h2>
+          </div>
+          {banList.length > 0 ? (
+            <div className="ban-list">
+              {banList.map((item) => (
+                <button className="ban-chip" key={item.key} type="button" onClick={() => toggleBan(item)}>
+                  <span>{item.label}</span>
+                  {item.value}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="muted">Click an artwork detail to keep it out of future discoveries.</p>
+          )}
+        </aside>
       </section>
+
+      {error && <p className="error-message">{error}</p>}
     </main>
   );
 }

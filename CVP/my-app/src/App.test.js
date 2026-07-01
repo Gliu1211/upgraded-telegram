@@ -2,56 +2,71 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
 
-test('renders the language flashcard deck details', () => {
-  render(<App />);
+const searchResponse = {
+  objectIDs: [11, 22, 33],
+};
 
-  expect(screen.getByText(/Spanish Travel Phrases/i)).toBeInTheDocument();
-  expect(screen.getByText(/10 cards/i)).toBeInTheDocument();
-  expect(screen.getByText(/Card 1 of 10/i)).toBeInTheDocument();
-  expect(screen.getByText(/Hello/i)).toBeInTheDocument();
+const artworkResponse = {
+  objectID: 22,
+  title: 'Evening Landscape',
+  primaryImageSmall: 'https://example.com/evening.jpg',
+  objectDate: '1888',
+  country: 'United States',
+  artistDisplayName: 'Jordan Rivera',
+  culture: 'American',
+  department: 'Paintings',
+  medium: 'Oil on canvas',
+  objectURL: 'https://example.com/museum-record',
+};
+
+beforeEach(() => {
+  jest.spyOn(Math, 'random').mockReturnValue(0.5);
+  global.fetch = jest
+    .fn()
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => searchResponse,
+    })
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => artworkResponse,
+    });
 });
 
-test('flips the visible card to show its answer', () => {
-  render(<App />);
-
-  userEvent.click(screen.getByRole('button', { name: /flip flashcard/i }));
-
-  expect(screen.getByText(/Hola/i)).toBeInTheDocument();
-  expect(screen.queryByText(/^Hello$/i)).not.toBeInTheDocument();
+afterEach(() => {
+  jest.restoreAllMocks();
 });
 
-test('shows feedback for correct and incorrect guesses', () => {
+test('fetches and displays one random artwork with consistent attributes', async () => {
   render(<App />);
 
-  userEvent.type(screen.getByLabelText(/type the spanish translation/i), 'adios');
-  userEvent.click(screen.getByRole('button', { name: /submit/i }));
+  userEvent.click(screen.getByRole('button', { name: /discover/i }));
 
-  expect(screen.getByText(/not quite/i)).toBeInTheDocument();
-
-  userEvent.clear(screen.getByLabelText(/type the spanish translation/i));
-  userEvent.type(screen.getByLabelText(/type the spanish translation/i), 'Hola');
-  userEvent.click(screen.getByRole('button', { name: /submit/i }));
-
-  expect(screen.getByText(/correct/i)).toBeInTheDocument();
+  expect(await screen.findByText(/Evening Landscape/i)).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: /Evening Landscape/i })).toHaveAttribute(
+    'src',
+    artworkResponse.primaryImageSmall
+  );
+  expect(screen.getByRole('button', { name: /Artist Jordan Rivera/i })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Culture American/i })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Department Paintings/i })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Medium Oil on canvas/i })).toBeInTheDocument();
 });
 
-test('moves through cards in order and disables navigation at the ends', () => {
+test('adds and removes clicked attributes from the ban list', async () => {
   render(<App />);
 
-  const previousButton = screen.getByRole('button', { name: /previous/i });
-  const nextButton = screen.getByRole('button', { name: /^next$/i });
+  userEvent.click(screen.getByRole('button', { name: /discover/i }));
 
-  expect(previousButton).toBeDisabled();
-  expect(nextButton).not.toBeDisabled();
+  const artistAttribute = await screen.findByRole('button', {
+    name: /Artist Jordan Rivera/i,
+  });
+  userEvent.click(artistAttribute);
 
-  userEvent.click(nextButton);
+  expect(screen.getAllByRole('button', { name: /Artist Jordan Rivera/i })).toHaveLength(2);
 
-  expect(screen.getByText(/Good morning/i)).toBeInTheDocument();
-  expect(screen.getByText(/Card 2 of 10/i)).toBeInTheDocument();
-  expect(previousButton).not.toBeDisabled();
+  const bannedArtist = screen.getAllByRole('button', { name: /Artist Jordan Rivera/i })[1];
+  userEvent.click(bannedArtist);
 
-  userEvent.click(previousButton);
-
-  expect(screen.getByText(/Hello/i)).toBeInTheDocument();
-  expect(previousButton).toBeDisabled();
+  expect(screen.getAllByRole('button', { name: /Artist Jordan Rivera/i })).toHaveLength(1);
 });
