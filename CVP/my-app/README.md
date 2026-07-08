@@ -1,8 +1,8 @@
-# Web Development Project 4 - Museum Stumble
+# Web Development Project 5 - American Brewery Pulse
 
 Submitted by: **George**
 
-This web app: **lets users discover random artwork from The Metropolitan Museum of Art Collection API and filter future discoveries with a clickable ban list.**
+This web app: **fetches United States brewery data from Open Brewery DB and presents an at-a-glance dashboard with summary statistics, searchable rows, and a brewery type filter.**
 
 Time spent: **6** hours spent in total
 
@@ -10,32 +10,38 @@ Time spent: **6** hours spent in total
 
 The following **required** functionality is completed:
 
-- [x] **Application features a button that creates a new API fetch request on click and displays at least three attributes and an image obtained from the returned JSON data**
-  - The app displays artist, culture, department, and medium for each artwork.
-- [x] **Only one item/data from API call response is viewable at a time and at least one image is displayed per API call**
-  - A single artwork is shown at a time.
-  - Displayed attributes are taken directly from the displayed artwork object.
-  - Results without images are skipped.
-- [x] **API call response results should appear random to the user**
-  - The Discover button chooses a random object ID from a large image-bearing search result.
-- [x] **Clicking on a displayed value for one attribute adds it to a displayed ban list**
-  - All displayed attribute values are clickable.
-  - Clicking a result attribute immediately adds it to the ban list.
-  - Clicking an attribute in the ban list immediately removes it.
-- [x] **Attributes on the ban list prevent further images/API results with that attribute from being displayed**
-  - The app retries random results and skips any artwork with a banned attribute value.
-  - [x] _To ensure an accurate grade, the recording should show that clicking an attribute in the ban list immediately removes it._
+- [x] **The site has a dashboard displaying a list of data fetched using an API call**
+  - The dashboard displays 50 unique brewery items, one per row.
+  - Each row includes the brewery name, street address, brewery type, city/state location, and website information.
+- [x] **`useEffect` React hook and `async`/`await` are used**
+  - `useEffect` runs the brewery API request when the app loads.
+  - The API request uses an async function with `await fetch(...)` and `await response.json()`.
+- [x] **The app dashboard includes at least three summary statistics about the data**
+  - Breweries Loaded: total number of breweries fetched.
+  - States Represented: number of unique states in the fetched data.
+  - Micro Breweries: number of breweries categorized as micro breweries.
+  - With Websites: number of breweries that include a website URL.
+- [x] **A search bar allows the user to search for an item in the fetched data**
+  - The search bar filters breweries by name, city, or state.
+  - The list of results dynamically updates as the user types into the search bar.
+- [x] **An additional filter allows the user to restrict displayed items by specified categories**
+  - The dropdown filters breweries by brewery type.
+  - The filter uses a different attribute than the search bar.
+  - The dashboard list dynamically updates as the user adjusts the filter.
 
 The following **optional** features are implemented:
 
-- [x] Multiple types of attributes are clickable and can be added to the ban list.
-- [ ] Users can see a stored history of their previously displayed results from this session.
+- [x] Multiple filters can be applied simultaneously
+- [x] Filters use different input types
+  - The app uses a text search input and a dropdown select filter.
+- [ ] The user can enter specific bounds for filter values
 
 The following **additional** features are implemented:
 
-- [x] The app links to the museum record for the displayed artwork.
-- [x] The app displays loading and error states for API requests.
-- [x] The app retries several random results when banned attributes are encountered.
+- [x] The dashboard includes loading and error states for the API request.
+- [x] Brewery websites are shown as clickable links when available.
+- [x] The layout is responsive for desktop and mobile screen sizes.
+- [x] Automated tests cover fetching, summary stats, search filtering, and category filtering.
 
 ## Video Walkthrough
 
@@ -47,7 +53,7 @@ GIF created with ScreenToGif.
 
 ## Notes
 
-The main challenge was working with a broad museum API where search results and object details are separate requests. The app first fetches a list of image-bearing object IDs, then fetches a random object's details and retries when a result has no usable image or contains a banned attribute.
+The main challenge was shaping the public API response into a consistent dashboard format. Some brewery records have missing fields or differently formatted type values, so the app normalizes data before rendering and provides fallback text when details like street address or website are unavailable.
 
 ## License
 

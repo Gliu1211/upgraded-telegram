@@ -2,71 +2,80 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
 
-const searchResponse = {
-  objectIDs: [11, 22, 33],
-};
-
-const artworkResponse = {
-  objectID: 22,
-  title: 'Evening Landscape',
-  primaryImageSmall: 'https://example.com/evening.jpg',
-  objectDate: '1888',
-  country: 'United States',
-  artistDisplayName: 'Jordan Rivera',
-  culture: 'American',
-  department: 'Paintings',
-  medium: 'Oil on canvas',
-  objectURL: 'https://example.com/museum-record',
-};
+const breweryResponse = [
+  {
+    id: 'able',
+    name: 'Able Baker Brewing',
+    brewery_type: 'Micro',
+    street: '1510 S Main St',
+    city: 'Las Vegas',
+    state: 'Nevada',
+    website_url: 'https://www.ablebakerbrewing.com',
+  },
+  {
+    id: 'atlas',
+    name: 'Atlas Brew Works',
+    brewery_type: 'regional',
+    street: '2052 West Virginia Ave NE',
+    city: 'Washington',
+    state: 'District of Columbia',
+    website_url: 'https://atlasbrewworks.com',
+  },
+  {
+    id: 'future',
+    name: 'Future Pour',
+    brewery_type: 'planning',
+    street: '',
+    city: 'Columbus',
+    state: 'Ohio',
+    website_url: '',
+  },
+];
 
 beforeEach(() => {
-  jest.spyOn(Math, 'random').mockReturnValue(0.5);
-  global.fetch = jest
-    .fn()
-    .mockResolvedValueOnce({
-      ok: true,
-      json: async () => searchResponse,
-    })
-    .mockResolvedValueOnce({
-      ok: true,
-      json: async () => artworkResponse,
-    });
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => breweryResponse,
+  });
 });
 
 afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('fetches and displays one random artwork with consistent attributes', async () => {
+test('fetches breweries and displays summary statistics', async () => {
   render(<App />);
 
-  userEvent.click(screen.getByRole('button', { name: /discover/i }));
-
-  expect(await screen.findByText(/Evening Landscape/i)).toBeInTheDocument();
-  expect(screen.getByRole('img', { name: /Evening Landscape/i })).toHaveAttribute(
-    'src',
-    artworkResponse.primaryImageSmall
-  );
-  expect(screen.getByRole('button', { name: /Artist Jordan Rivera/i })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /Culture American/i })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /Department Paintings/i })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /Medium Oil on canvas/i })).toBeInTheDocument();
+  expect(await screen.findByText('Able Baker Brewing')).toBeInTheDocument();
+  expect(screen.getByText('Breweries Loaded')).toBeInTheDocument();
+  expect(screen.getByText('States Represented')).toBeInTheDocument();
+  expect(screen.getByText('Micro Breweries')).toBeInTheDocument();
+  expect(screen.getByText('With Websites')).toBeInTheDocument();
+  expect(
+    screen.getByText((content, element) => {
+      return element.tagName.toLowerCase() === 'p' && element.textContent === 'Showing 3 of 3 breweries';
+    })
+  ).toBeInTheDocument();
 });
 
-test('adds and removes clicked attributes from the ban list', async () => {
+test('filters the list by search text as the user types', async () => {
   render(<App />);
 
-  userEvent.click(screen.getByRole('button', { name: /discover/i }));
+  await screen.findByText('Able Baker Brewing');
+  userEvent.type(screen.getByLabelText(/search by name or place/i), 'ohio');
 
-  const artistAttribute = await screen.findByRole('button', {
-    name: /Artist Jordan Rivera/i,
-  });
-  userEvent.click(artistAttribute);
+  expect(screen.getByText('Future Pour')).toBeInTheDocument();
+  expect(screen.queryByText('Able Baker Brewing')).not.toBeInTheDocument();
+  expect(screen.queryByText('Atlas Brew Works')).not.toBeInTheDocument();
+});
 
-  expect(screen.getAllByRole('button', { name: /Artist Jordan Rivera/i })).toHaveLength(2);
+test('filters the list by brewery type', async () => {
+  render(<App />);
 
-  const bannedArtist = screen.getAllByRole('button', { name: /Artist Jordan Rivera/i })[1];
-  userEvent.click(bannedArtist);
+  await screen.findByText('Able Baker Brewing');
+  userEvent.selectOptions(screen.getByLabelText(/filter by brewery type/i), 'regional');
 
-  expect(screen.getAllByRole('button', { name: /Artist Jordan Rivera/i })).toHaveLength(1);
+  expect(screen.getByText('Atlas Brew Works')).toBeInTheDocument();
+  expect(screen.queryByText('Able Baker Brewing')).not.toBeInTheDocument();
+  expect(screen.queryByText('Future Pour')).not.toBeInTheDocument();
 });

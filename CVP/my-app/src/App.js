@@ -1,193 +1,204 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import './App.css';
 
-const SEARCH_URL = 'https://collectionapi.metmuseum.org/public/collection/v1/search';
-const OBJECT_URL = 'https://collectionapi.metmuseum.org/public/collection/v1/objects';
-const MAX_ATTEMPTS = 12;
+const API_URL = 'https://api.openbrewerydb.org/v1/breweries?per_page=50&by_country=united_states';
 
-const getDisplayValue = (value, fallback = 'Unknown') => {
-  return value && String(value).trim() ? String(value).trim() : fallback;
+const formatType = (type) => {
+  if (!type) {
+    return 'Unknown';
+  }
+
+  return type
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
 };
 
-const createBanKey = (label, value) => `${label}:${value.toLowerCase()}`;
+const getWebsiteHost = (url) => {
+  if (!url) {
+    return 'No website listed';
+  }
 
-const getAttributes = (artwork) => [
-  {
-    label: 'Artist',
-    value: getDisplayValue(artwork.artistDisplayName, 'Unknown artist'),
-  },
-  {
-    label: 'Culture',
-    value: getDisplayValue(artwork.culture, 'Culture not listed'),
-  },
-  {
-    label: 'Department',
-    value: getDisplayValue(artwork.department),
-  },
-  {
-    label: 'Medium',
-    value: getDisplayValue(artwork.medium),
-  },
-];
-
-const isBannedArtwork = (artwork, banList) => {
-  const bannedKeys = new Set(banList.map((item) => item.key));
-
-  return getAttributes(artwork).some((attribute) =>
-    bannedKeys.has(createBanKey(attribute.label, attribute.value))
-  );
+  try {
+    return new URL(url).hostname.replace('www.', '');
+  } catch {
+    return url;
+  }
 };
 
-const normalizeArtwork = (artwork) => ({
-  id: artwork.objectID,
-  title: getDisplayValue(artwork.title, 'Untitled'),
-  image: artwork.primaryImageSmall || artwork.primaryImage,
-  date: getDisplayValue(artwork.objectDate || artwork.period, 'Date unknown'),
-  place: getDisplayValue(artwork.country || artwork.region, 'Origin not listed'),
-  objectUrl: artwork.objectURL,
-  attributes: getAttributes(artwork),
+const normalizeBrewery = (brewery) => ({
+  id: brewery.id,
+  name: brewery.name,
+  type: (brewery.brewery_type || 'unknown').toLowerCase(),
+  city: brewery.city || 'Unknown city',
+  state: brewery.state || brewery.state_province || 'Unknown state',
+  street: brewery.street || 'Street address not listed',
+  phone: brewery.phone || '',
+  website: brewery.website_url || '',
 });
 
 function App() {
-  const [artwork, setArtwork] = useState(null);
-  const [banList, setBanList] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [breweries, setBreweries] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const toggleBan = (attribute) => {
-    const key = createBanKey(attribute.label, attribute.value);
-    const existingItem = banList.find((item) => item.key === key);
+  useEffect(() => {
+    const fetchBreweries = async () => {
+      setIsLoading(true);
+      setError('');
 
-    if (existingItem) {
-      setBanList(banList.filter((item) => item.key !== key));
-      return;
-    }
+      try {
+        const response = await fetch(API_URL);
 
-    setBanList([...banList, { ...attribute, key }]);
-  };
-
-  const discoverArtwork = async () => {
-    setIsLoading(true);
-    setError('');
-
-    try {
-      const searchParams = new URLSearchParams({
-        hasImages: 'true',
-        q: 'art',
-      });
-      const searchResponse = await fetch(`${SEARCH_URL}?${searchParams.toString()}`);
-
-      if (!searchResponse.ok) {
-        throw new Error('The museum search request failed.');
-      }
-
-      const searchData = await searchResponse.json();
-      const objectIds = searchData.objectIDs || [];
-
-      if (objectIds.length === 0) {
-        throw new Error('No image results were returned.');
-      }
-
-      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-        const randomIndex = Math.floor(Math.random() * objectIds.length);
-        const objectResponse = await fetch(`${OBJECT_URL}/${objectIds[randomIndex]}`);
-
-        if (!objectResponse.ok) {
-          continue;
+        if (!response.ok) {
+          throw new Error('Brewery data could not be loaded.');
         }
 
-        const objectData = await objectResponse.json();
-
-        if (!objectData.primaryImageSmall || isBannedArtwork(objectData, banList)) {
-          continue;
-        }
-
-        setArtwork(normalizeArtwork(objectData));
-        return;
+        const data = await response.json();
+        setBreweries(data.map(normalizeBrewery));
+      } catch (requestError) {
+        setError(requestError.message);
+      } finally {
+        setIsLoading(false);
       }
+    };
 
-      throw new Error('No unbanned artwork appeared. Remove a ban and try again.');
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    fetchBreweries();
+  }, []);
+
+  const breweryTypes = useMemo(() => {
+    const types = new Set(breweries.map((brewery) => brewery.type));
+    return [...types].sort();
+  }, [breweries]);
+
+  const filteredBreweries = useMemo(() => {
+    const normalizedSearch = searchQuery.trim().toLowerCase();
+
+    return breweries.filter((brewery) => {
+      const matchesSearch =
+        brewery.name.toLowerCase().includes(normalizedSearch) ||
+        brewery.city.toLowerCase().includes(normalizedSearch) ||
+        brewery.state.toLowerCase().includes(normalizedSearch);
+      const matchesType = typeFilter === 'all' || brewery.type === typeFilter;
+
+      return matchesSearch && matchesType;
+    });
+  }, [breweries, searchQuery, typeFilter]);
+
+  const stats = useMemo(() => {
+    const stateCount = new Set(breweries.map((brewery) => brewery.state)).size;
+    const websiteCount = breweries.filter((brewery) => brewery.website).length;
+    const microCount = breweries.filter((brewery) => brewery.type === 'micro').length;
+
+    return [
+      { label: 'Breweries Loaded', value: breweries.length },
+      { label: 'States Represented', value: stateCount },
+      { label: 'Micro Breweries', value: microCount },
+      { label: 'With Websites', value: websiteCount },
+    ];
+  }, [breweries]);
 
   return (
     <main className="App">
-      <section className="intro">
-        <p className="eyebrow">Museum stumble</p>
-        <h1>Discover a Work of Art</h1>
-        <p className="description">
-          Click through random pieces from The Met collection. Select any detail
-          you want to avoid seeing again, then keep exploring.
-        </p>
-        <button className="discover-button" type="button" onClick={discoverArtwork} disabled={isLoading}>
-          {isLoading ? 'Discovering...' : 'Discover'}
-        </button>
-      </section>
-
-      <section className="discovery-layout" aria-label="Artwork discovery results">
-        <article className="artwork-panel">
-          {artwork ? (
-            <>
-              <img className="artwork-image" src={artwork.image} alt={artwork.title} />
-              <div className="artwork-details">
-                <p className="eyebrow">Current find</p>
-                <h2>{artwork.title}</h2>
-                <p>
-                  {artwork.date} | {artwork.place}
-                </p>
-                <div className="attribute-grid" aria-label="Clickable artwork attributes">
-                  {artwork.attributes.map((attribute) => (
-                    <button
-                      className="attribute-button"
-                      key={`${attribute.label}-${attribute.value}`}
-                      type="button"
-                      onClick={() => toggleBan(attribute)}
-                    >
-                      <span>{attribute.label}</span>
-                      {attribute.value}
-                    </button>
-                  ))}
-                </div>
-                {artwork.objectUrl && (
-                  <a href={artwork.objectUrl} target="_blank" rel="noreferrer">
-                    View museum record
-                  </a>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="empty-state">
-              <p className="eyebrow">Ready when you are</p>
-              <h2>Start with a random artwork.</h2>
-            </div>
-          )}
-        </article>
-
-        <aside className="ban-panel" aria-label="Ban list">
+      <section className="dashboard-shell">
+        <header className="dashboard-header">
           <div>
-            <p className="eyebrow">Ban list</p>
-            <h2>Filtered Details</h2>
+            <p className="eyebrow">Open Brewery DB</p>
+            <h1>American Brewery Pulse</h1>
+            <p className="description">
+              A snapshot of breweries across the United States, showing how taprooms, micros,
+              regionally distributed breweries, and planning-stage businesses appear in public data.
+            </p>
           </div>
-          {banList.length > 0 ? (
-            <div className="ban-list">
-              {banList.map((item) => (
-                <button className="ban-chip" key={item.key} type="button" onClick={() => toggleBan(item)}>
-                  <span>{item.label}</span>
-                  {item.value}
-                </button>
+        </header>
+
+        <section className="stats-grid" aria-label="Brewery summary statistics">
+          {stats.map((stat) => (
+            <article className="stat-card" key={stat.label}>
+              <span>{stat.label}</span>
+              <strong>{stat.value}</strong>
+            </article>
+          ))}
+        </section>
+
+        <section className="controls" aria-label="Search and filter controls">
+          <label className="control-field" htmlFor="brewery-search">
+            <span>Search by name or place</span>
+            <input
+              id="brewery-search"
+              type="search"
+              placeholder="Try Denver, ale, or Ohio"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+            />
+          </label>
+
+          <label className="control-field" htmlFor="type-filter">
+            <span>Filter by brewery type</span>
+            <select
+              id="type-filter"
+              value={typeFilter}
+              onChange={(event) => setTypeFilter(event.target.value)}
+            >
+              <option value="all">All types</option>
+              {breweryTypes.map((type) => (
+                <option key={type} value={type}>
+                  {formatType(type)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
+
+        {error && <p className="status-message error">{error}</p>}
+        {isLoading && <p className="status-message">Loading brewery data...</p>}
+
+        {!isLoading && !error && (
+          <section className="table-panel" aria-label="Filtered brewery list">
+            <div className="list-summary">
+              <p>
+                Showing <strong>{filteredBreweries.length}</strong> of{' '}
+                <strong>{breweries.length}</strong> breweries
+              </p>
+            </div>
+
+            <div className="brewery-list">
+              <div className="brewery-row header-row">
+                <span>Brewery</span>
+                <span>Type</span>
+                <span>Location</span>
+                <span>Website</span>
+              </div>
+
+              {filteredBreweries.map((brewery) => (
+                <article className="brewery-row" key={brewery.id}>
+                  <div>
+                    <strong>{brewery.name}</strong>
+                    <span>{brewery.street}</span>
+                  </div>
+                  <span className="type-pill">{formatType(brewery.type)}</span>
+                  <span>
+                    {brewery.city}, {brewery.state}
+                  </span>
+                  {brewery.website ? (
+                    <a href={brewery.website} target="_blank" rel="noreferrer">
+                      {getWebsiteHost(brewery.website)}
+                    </a>
+                  ) : (
+                    <span className="muted">No website listed</span>
+                  )}
+                </article>
               ))}
             </div>
-          ) : (
-            <p className="muted">Click an artwork detail to keep it out of future discoveries.</p>
-          )}
-        </aside>
-      </section>
 
-      {error && <p className="error-message">{error}</p>}
+            {filteredBreweries.length === 0 && (
+              <p className="status-message">No breweries match the current search and filter.</p>
+            )}
+          </section>
+        )}
+      </section>
     </main>
   );
 }
